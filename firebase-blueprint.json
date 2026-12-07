@@ -1,0 +1,107 @@
+{
+  "entities": {
+    "Rsvp": {
+      "title": "Rsvp",
+      "description": "A guest RSVP submission with attendance status, guest headcount, and optional warm wish.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique document identifier matching the Firestore document ID."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Guest full name."
+        },
+        "attendance": {
+          "type": "string",
+          "enum": ["attending", "declining"],
+          "description": "Guest attendance choice."
+        },
+        "guestCount": {
+          "type": "integer",
+          "description": "Number of attending guests (1 to 20 when attending, 0 when declining)."
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional warm wish or note from the guest."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated last update timestamp."
+        }
+      },
+      "required": ["id", "fullName", "attendance", "guestCount", "comment", "createdAt", "updatedAt"]
+    },
+    "EventSettings": {
+      "title": "EventSettings",
+      "description": "Organizer-editable invitation venue details and main hero image.",
+      "type": "object",
+      "properties": {
+        "venueName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Venue display name."
+        },
+        "streetAddress": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Street address line."
+        },
+        "cityState": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "City, region, or postal code line."
+        },
+        "parkingNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Directions or parking note shown in the location modal."
+        },
+        "heroImageUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200000,
+          "description": "Main hero illustration URL or compact image data URL."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated last update timestamp."
+        }
+      },
+      "required": ["venueName", "streetAddress", "cityState", "parkingNote", "heroImageUrl", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/rsvps/{rsvpId}": {
+      "schema": {
+        "$ref": "#/entities/Rsvp"
+      },
+      "description": "Guest RSVP records shared in real time across devices."
+    },
+    "/eventSettings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/EventSettings"
+      },
+      "description": "Shared event customization settings (doc id: main) editable by the organizer."
+    }
+  }
+}

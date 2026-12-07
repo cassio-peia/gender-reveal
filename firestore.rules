@@ -1,0 +1,114 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidHeroImageUrl(url) {
+      return url is string
+        && url.size() <= 200000
+        && (
+          url == ''
+          || url.matches('^https://.*')
+          || url.matches('^/.*')
+          || url.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        );
+    }
+
+    // Schema validator for Rsvp entity (matches firebase-blueprint.json)
+    function isValidRsvp(data, rsvpId) {
+      return data.keys().hasAll(['id', 'fullName', 'attendance', 'guestCount', 'comment', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'fullName', 'attendance', 'guestCount', 'comment', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == rsvpId
+        && data.fullName is string
+        && data.fullName.size() >= 2
+        && data.fullName.size() <= 80
+        && data.attendance in ['attending', 'declining']
+        && data.guestCount is int
+        && (
+          (data.attendance == 'attending' && data.guestCount >= 1 && data.guestCount <= 20)
+          || (data.attendance == 'declining' && data.guestCount == 0)
+        )
+        && data.comment is string
+        && data.comment.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Schema validator for EventSettings entity (matches firebase-blueprint.json)
+    function isValidEventSettings(data) {
+      return data.keys().hasAll(['venueName', 'streetAddress', 'cityState', 'parkingNote', 'heroImageUrl', 'updatedAt'])
+        && data.keys().hasOnly(['venueName', 'streetAddress', 'cityState', 'parkingNote', 'heroImageUrl', 'updatedAt'])
+        && data.venueName is string
+        && data.venueName.size() >= 1
+        && data.venueName.size() <= 120
+        && data.streetAddress is string
+        && data.streetAddress.size() >= 1
+        && data.streetAddress.size() <= 160
+        && data.cityState is string
+        && data.cityState.size() >= 1
+        && data.cityState.size() <= 120
+        && data.parkingNote is string
+        && data.parkingNote.size() <= 240
+        && isValidHeroImageUrl(data.heroImageUrl)
+        && data.updatedAt is timestamp;
+    }
+
+    // Connection validation document used at startup
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Guest RSVP submissions (shared via invitation link across devices)
+    match /rsvps/{rsvpId} {
+      allow get: if isValidId(rsvpId);
+      allow list: if request.query.limit != null && request.query.limit <= 200;
+
+      allow create: if isValidId(rsvpId)
+        && isValidRsvp(incoming(), rsvpId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(rsvpId)
+        && isValidRsvp(incoming(), rsvpId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'attendance', 'guestCount', 'comment', 'updatedAt']);
+
+      allow delete: if isValidId(rsvpId);
+    }
+
+    // Shared event location and hero photo settings (doc id: main)
+    match /eventSettings/{settingId} {
+      allow get: if settingId == 'main';
+
+      allow create: if settingId == 'main'
+        && isValidEventSettings(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if settingId == 'main'
+        && isValidEventSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['venueName', 'streetAddress', 'cityState', 'parkingNote', 'heroImageUrl', 'updatedAt']);
+    }
+  }
+}

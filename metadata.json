@@ -1,0 +1,6 @@
+{
+  "name": "Gender Party — Digital Invitation & RSVP",
+  "description": "A whimsical watercolor two-column digital gender reveal party invitation, gift wishlist, and interactive RSVP.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
